@@ -21,6 +21,17 @@ using Microsoft::WRL::ComPtr;
 
 namespace
 {
+    // Advances the read offset past a variable-sized block, verifying it fits in the remaining data.
+    // The size is computed in 64-bit so a corrupt count cannot wrap a 32-bit size_t and bypass the check.
+    inline void AdvanceOffset(size_t& usedSize, size_t dataSize, uint64_t bytes)
+    {
+        assert(usedSize <= dataSize);
+        if (bytes > uint64_t(dataSize - usedSize))
+            throw std::runtime_error("End of file");
+
+        usedSize += static_cast<size_t>(bytes);
+    }
+
     int GetUniqueTextureIndex(const wchar_t* textureName, std::map<std::wstring, int>& textureDictionary)
     {
         if (textureName == nullptr || !textureName[0])
@@ -218,9 +229,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
         auto meshName = reinterpret_cast<const wchar_t*>(static_cast<const void*>(
             meshData + usedSize)); // CodeQL [SM02986] The cast here is intentional to interpret the string in the buffer.
 
-        usedSize += sizeof(wchar_t) * (*nName);
-        if (dataSize < usedSize)
-            throw std::runtime_error("End of file");
+        AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(wchar_t)) * uint64_t(*nName));
 
         auto mesh = std::make_shared<ModelMesh>();
         mesh->name.assign(meshName, *nName);
@@ -251,9 +260,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             auto matName = reinterpret_cast<const wchar_t*>(static_cast<const void*>(
                 meshData + usedSize)); // CodeQL [SM02986] The cast here is intentional to interpret the string in the buffer.
 
-            usedSize += sizeof(wchar_t) * (*nName);
-            if (dataSize < usedSize)
-                throw std::runtime_error("End of file");
+            AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(wchar_t)) * uint64_t(*nName));
 
             m.name.assign(matName, *nName);
 
@@ -274,9 +281,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             auto psName = reinterpret_cast<const wchar_t*>(static_cast<const void*>(
                 meshData + usedSize)); // CodeQL [SM02986] The cast here is intentional to interpret the string in the buffer.
 
-            usedSize += sizeof(wchar_t) * (*nName);
-            if (dataSize < usedSize)
-                throw std::runtime_error("End of file");
+            AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(wchar_t)) * uint64_t(*nName));
 
             m.pixelShader.assign(psName, *nName);
 
@@ -290,9 +295,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
                 auto txtName = reinterpret_cast<const wchar_t*>(static_cast<const void*>(
                     meshData + usedSize)); // CodeQL [SM02986] The cast here is intentional to interpret the string in the buffer.
 
-                usedSize += sizeof(wchar_t) * (*nName);
-                if (dataSize < usedSize)
-                    throw std::runtime_error("End of file");
+                AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(wchar_t)) * uint64_t(*nName));
 
                 m.texture[t].assign(txtName, *nName);
             }
@@ -328,9 +331,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             throw std::runtime_error("No submeshes found\n");
 
         auto subMesh = reinterpret_cast<const VSD3DStarter::SubMesh*>(meshData + usedSize);
-        usedSize += sizeof(VSD3DStarter::SubMesh) * (*nSubmesh);
-        if (dataSize < usedSize)
-            throw std::runtime_error("End of file");
+        AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(VSD3DStarter::SubMesh)) * uint64_t(*nSubmesh));
 
         // Index buffers
         auto nIBs = reinterpret_cast<const uint32_t*>(meshData + usedSize);
@@ -380,9 +381,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             const auto ibBytes = static_cast<size_t>(sizeInBytes);
 
             auto indexes = reinterpret_cast<const uint16_t*>(meshData + usedSize);
-            usedSize += ibBytes;
-            if (dataSize < usedSize)
-                throw std::runtime_error("End of file");
+            AdvanceOffset(usedSize, dataSize, ibBytes);
 
             IBData ib;
             ib.nIndices = *nIndexes;
@@ -427,12 +426,10 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             if (!*nVerts)
                 throw std::runtime_error("Empty vertex buffer found\n");
 
-            const size_t vbBytes = sizeof(VertexPositionNormalTangentColorTexture) * (*(nVerts));
+            const uint64_t vbBytes = uint64_t(sizeof(VertexPositionNormalTangentColorTexture)) * uint64_t(*nVerts);
 
             auto verts = reinterpret_cast<const VertexPositionNormalTangentColorTexture*>(meshData + usedSize);
-            usedSize += vbBytes;
-            if (dataSize < usedSize)
-                throw std::runtime_error("End of file");
+            AdvanceOffset(usedSize, dataSize, vbBytes);
 
             VBData vb;
             vb.nVerts  = *nVerts;
@@ -467,12 +464,10 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
                 if (vbData[j].nVerts != *nVerts)
                     throw std::runtime_error("Mismatched number of verts for skin VBs");
 
-                const size_t vbBytes = sizeof(VSD3DStarter::SkinningVertex) * (*(nVerts));
+                const uint64_t vbBytes = uint64_t(sizeof(VSD3DStarter::SkinningVertex)) * uint64_t(*nVerts);
 
                 auto verts = reinterpret_cast<const VSD3DStarter::SkinningVertex*>(meshData + usedSize);
-                usedSize += vbBytes;
-                if (dataSize < usedSize)
-                    throw std::runtime_error("End of file");
+                AdvanceOffset(usedSize, dataSize, vbBytes);
 
                 vbData[j].skinPtr = verts;
             }
@@ -521,9 +516,7 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
                 auto boneName = reinterpret_cast<const wchar_t*>(static_cast<const void*>(
                     meshData + usedSize)); // CodeQL [SM02986] The cast here is intentional to interpret the string in the buffer.
 
-                usedSize += sizeof(wchar_t) * (*nName);
-                if (dataSize < usedSize)
-                    throw std::runtime_error("End of file");
+                AdvanceOffset(usedSize, dataSize, uint64_t(sizeof(wchar_t)) * uint64_t(*nName));
 
                 bones[j].name = boneName;
 
@@ -654,7 +647,11 @@ Model::CreateFromCMO(ID3D12Device* device, const uint8_t* meshData, size_t dataS
             const size_t bytes = static_cast<size_t>(sizeInBytes);
 
             {
-                auto temp = std::make_unique<uint8_t[]>(bytes + (sizeof(uint32_t) * nVerts));
+                const uint64_t tempBytes = sizeInBytes + uint64_t(sizeof(uint32_t)) * uint64_t(nVerts);
+                if (tempBytes > SIZE_MAX)
+                    throw std::overflow_error("VB too large");
+
+                auto temp = std::make_unique<uint8_t[]>(static_cast<size_t>(tempBytes));
 
                 auto visited = reinterpret_cast<uint32_t*>(temp.get() + bytes);
                 memset(visited, 0xff, sizeof(uint32_t) * nVerts);
