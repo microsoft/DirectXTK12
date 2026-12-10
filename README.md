@@ -137,6 +137,16 @@ powershell -File build/Format.ps1 -LLVM
 
 * Support for targeting Xbox One using the legacy Xbox One XDK was retired in March 2023. See the February 2023 or earlier releases of _DirectX Tool Kit_ for the required MSBuild project files. It can also be built using the current CMake projects from an _Xbox One XDK Developer Command Prompt_ with the addition of CMake 3.21 or later to the path via the `x64-Debug-Durango` or `x64-Release-Durango` CMake preset.
 
+* When using the most recent Direct3D headers for MinGW, you can get a link error due to a missing symbol ``IID_ID3D12Device16``. This is because MinGW's copy of `libdxguid.a` is missing that symbol. You have to define it locally until this is fixed in the toolset:
+
+```cpp
+#ifdef __MINGW32__
+// Workaround for issue with libdxguid.a
+extern "C" const GUID __declspec(selectany) IID_ID3D12Device16
+    = { 0xb34a50dd, 0xe102, 0x428f, { 0x82, 0xa0, 0x82, 0x29, 0x4a, 0x27, 0xbb, 0xe6 } };
+#endif
+```
+
 ## Support
 
 For questions, consider using [Stack Overflow](https://stackoverflow.com/questions/tagged/directxtk) with the _directxtk_ tag, or the [DirectX Discord Server](https://discord.gg/directx) in the _dx12-developers_ or _input-and-audio_ channels.
