@@ -30,6 +30,12 @@ static_assert(static_cast<int>(DDS_DIMENSION_TEXTURE1D) == static_cast<int>(D3D1
 static_assert(static_cast<int>(DDS_DIMENSION_TEXTURE2D) == static_cast<int>(D3D12_RESOURCE_DIMENSION_TEXTURE2D), "dds mismatch");
 static_assert(static_cast<int>(DDS_DIMENSION_TEXTURE3D) == static_cast<int>(D3D12_RESOURCE_DIMENSION_TEXTURE3D), "dds mismatch");
 
+#if defined(USING_DIRECTX_HEADERS) && defined(__MINGW32__) && defined(DIRECTX_TOOLKIT_EXPORT)
+// Workaround for issue with libdxguid.a
+extern "C" const GUID __declspec(selectany) IID_ID3D12Device16
+    = { 0xb34a50dd, 0xe102, 0x428f, { 0x82, 0xa0, 0x82, 0x29, 0x4a, 0x27, 0xbb, 0xe6 } };
+#endif
+
 namespace
 {
     inline bool IsDepthStencil(DXGI_FORMAT fmt) noexcept
