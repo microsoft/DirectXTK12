@@ -6,6 +6,19 @@ Release available for download on [GitHub](https://github.com/microsoft/DirectXT
 
 ## Release History
 
+### December 14, 2026
+* Added NPREffect, SkinnedNPREffect for cel/Gooch shading support
+* Added SpriteBatch Begin overloads with custom callback
+* Fix sRGB filtering in ResourceUploadBatch GenerateMips to use linear colorspace
+* SpriteBatch GetViewportTransform method now public
+* Harden WaveBankReader, CMO model loader
+* Fixed DLL export issue in Keyboard/Mouse UWP builds
+* Updated D3DX12 internal copy with latest changes from DirectX-Headers GitHub
+* Migrated all solution files to .slx (VS 2022 or later)
+* Minor code review and pipeline updates
+* Add clang-format usage for all project source
+* CMake project updates
+
 ### May 7, 2026
 * SpriteFont file loader updated to fix a potential overflow issue in 32-bit (x86) builds
 * XWB reader updated to resolve a potential overflow issue when reading a malformed wavebank file
